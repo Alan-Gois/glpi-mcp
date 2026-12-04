@@ -95,6 +95,24 @@ function loadConfig(): GlpiConfig {
     config.appToken = process.env.GLPI_APP_TOKEN;
   }
 
+  if (process.env.GLPI_EXTRA_HEADERS) {
+    try {
+      const parsed: unknown = JSON.parse(process.env.GLPI_EXTRA_HEADERS);
+      if (
+        parsed === null ||
+        typeof parsed !== "object" ||
+        Array.isArray(parsed) ||
+        !Object.values(parsed).every((v) => typeof v === "string")
+      ) {
+        throw new Error("not an object of strings");
+      }
+      config.extraHeaders = parsed as Record<string, string>;
+    } catch {
+      console.error('ERROR: GLPI_EXTRA_HEADERS must be a JSON object of strings (e.g. {"X-Forwarded-Proto":"https"}).\n');
+      process.exit(1);
+    }
+  }
+
   if (process.env.GLPI_TOKENS_IN_QUERY === "true") {
     config.tokensInQuery = true;
   }
