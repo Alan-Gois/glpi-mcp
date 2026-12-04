@@ -240,7 +240,8 @@ export class GlpiClient {
       REQUEST_TIMEOUT_MS
     );
     try {
-      return await fetch(url, { ...init, signal: controller.signal });
+      const headers = { ...(this.config.extraHeaders ?? {}), ...((init.headers as Record<string, string> | undefined) ?? {}) };
+      return await fetch(url, { ...init, headers, signal: controller.signal });
     } finally {
       clearTimeout(timeout);
     }

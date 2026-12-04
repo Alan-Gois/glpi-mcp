@@ -3,6 +3,14 @@
 All notable changes to this project. Format based on [Keep a Changelog](https://keepachangelog.com/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- HTTP transport (`TRANSPORT=http`): Streamable HTTP without sessions, meant to sit behind an MCP gateway.
+  Requires `MCP_HTTP_TOKEN` (Bearer) unless `MCP_HTTP_ALLOW_UNAUTHENTICATED=true`; `MCP_HTTP_PORT` (3000),
+  `MCP_HTTP_HOST` (0.0.0.0) and `MCP_HTTP_PATH` (/mcp) are optional; `GET /health` answers without a token.
+- `Dockerfile` (multi-stage, runs as the `node` user).
+
 ## [1.0.0] — 2026-10-02
 
 First release of `@alan-gois/glpi-mcp`, continuing
