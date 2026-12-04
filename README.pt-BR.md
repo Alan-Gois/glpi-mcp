@@ -79,6 +79,10 @@ Comece com `GLPI_MCP_READ_ONLY=true` e libere escrita quando estiver confortáve
 | `GLPI_MCP_FILES_DIR` | Não | Diretório onde as ferramentas de documento podem ler/gravar arquivos. Padrão: nenhum (só base64). |
 | `GLPI_MCP_MAX_FILE_MB` | Não | Tamanho máximo de documento em MB. Padrão: 10. |
 | `GLPI_TOKENS_IN_QUERY` | Não | `true` também envia tokens na URL (só para WAFs que removem cabeçalhos). Padrão: desligado. |
+| `GLPI_EXTRA_HEADERS` | Não | Objeto JSON de cabeçalhos enviados em toda requisição, por exemplo `{"X-Forwarded-Proto":"https"}` quando o GLPI fica atrás de um proxy confiável e recusa HTTP simples. |
+| `TRANSPORT` | Não | `stdio` (padrão) ou `http` (Streamable HTTP sem sessão, para rodar atrás de um gateway MCP). |
+| `MCP_HTTP_TOKEN` | Com `http` | Token Bearer exigido em todo `POST /mcp`. O servidor não sobe sem ele, a menos que `MCP_HTTP_ALLOW_UNAUTHENTICATED=true`. |
+| `MCP_HTTP_PORT`, `MCP_HTTP_HOST`, `MCP_HTTP_PATH` | Não | Escuta HTTP: `3000`, `0.0.0.0`, `/mcp`. `GET /health` responde sem token. |
 
 \* API legada: `GLPI_USER_TOKEN` ou `GLPI_USERNAME` + `GLPI_PASSWORD`.
 

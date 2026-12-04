@@ -113,6 +113,10 @@ when you are comfortable.
 | `GLPI_MCP_FILES_DIR` | No | Directory where document tools may read/write local files. Default: none (base64 only). |
 | `GLPI_MCP_MAX_FILE_MB` | No | Max document size in MB. Default: 10. |
 | `GLPI_TOKENS_IN_QUERY` | No | `true` also sends tokens in the query string (only for WAFs that strip headers). Default: off. |
+| `GLPI_EXTRA_HEADERS` | No | JSON object of headers sent on every request, e.g. `{"X-Forwarded-Proto":"https"}` when GLPI sits behind a trusted proxy and rejects plain HTTP. |
+| `TRANSPORT` | No | `stdio` (default) or `http` (Streamable HTTP without sessions, meant to run behind an MCP gateway). |
+| `MCP_HTTP_TOKEN` | With `http` | Bearer token required on every `POST /mcp`. The server refuses to start without it unless `MCP_HTTP_ALLOW_UNAUTHENTICATED=true`. |
+| `MCP_HTTP_PORT`, `MCP_HTTP_HOST`, `MCP_HTTP_PATH` | No | HTTP listener: `3000`, `0.0.0.0`, `/mcp`. `GET /health` answers without a token. |
 
 \* Legacy API: `GLPI_USER_TOKEN` or `GLPI_USERNAME` + `GLPI_PASSWORD`.
 
