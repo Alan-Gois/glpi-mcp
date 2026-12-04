@@ -6,7 +6,7 @@
 // GLPI IT Service Management instance via MCP.
 //
 // Supports: GLPI 10.0.x (Legacy REST API) and GLPI 11.x (HLAPI)
-// Transport: stdio
+// Transport: stdio (padrão) ou HTTP (TRANSPORT=http, atrás de um gateway)
 // ============================================================
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -17,6 +17,7 @@ import { loadPolicy, ToolPolicy } from "./security/policy.js";
 import { guardServer } from "./security/guard.js";
 import { maskText } from "./security/mask.js";
 import { SERVER_NAME, SERVER_VERSION } from "./version.js";
+import { startHttpServer } from "./http-server.js";
 
 // Tools — Generic CRUD (any itemtype)
 import { registerItemTools } from "./tools/items.js";
@@ -166,74 +167,102 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // Create MCP server
-  const server = new McpServer({
-    name: SERVER_NAME,
-    version: SERVER_VERSION,
-  });
+  // Create MCP server (uma função: o transporte HTTP cria um servidor por requisição)
+  let primeiraCriacao = true;
+  const build = (): McpServer => {
+    const server = new McpServer({
+      name: SERVER_NAME,
+      version: SERVER_VERSION,
+    });
 
-  // Policy filter (read-only mode, allow/deny patterns) + secret masking on every tool
-  const stats = guardServer(server, policy);
+    // Policy filter (read-only mode, allow/deny patterns) + secret masking on every tool
+    const stats = guardServer(server, policy);
 
-  // Register all tools
-  // -- Ticket Lifecycle
-  registerListTickets(server, client);
-  registerGetTicket(server, client);
-  registerCreateTicket(server, client);
-  registerUpdateTicket(server, client);
-  registerAddFollowup(server, client);
-  registerAddSolution(server, client);
-  registerAddTask(server, client);
-  registerGetTicketTasks(server, client);
+    // Register all tools
+    // -- Ticket Lifecycle
+    registerListTickets(server, client);
+    registerGetTicket(server, client);
+    registerCreateTicket(server, client);
+    registerUpdateTicket(server, client);
+    registerAddFollowup(server, client);
+    registerAddSolution(server, client);
+    registerAddTask(server, client);
+    registerGetTicketTasks(server, client);
 
-  // -- Search & Discovery
-  registerSearch(server, client);
-  registerListSearchOptions(server, client);
+    // -- Search & Discovery
+    registerSearch(server, client);
+    registerListSearchOptions(server, client);
 
-  // -- Enterprise Approval
-  registerRequestValidation(server, client);
-  registerAnswerValidation(server, client);
-  registerGetTicketValidations(server, client);
+    // -- Enterprise Approval
+    registerRequestValidation(server, client);
+    registerAnswerValidation(server, client);
+    registerGetTicketValidations(server, client);
 
-  // -- ITIL Processes
-  registerCreateChange(server, client);
-  registerCreateProblem(server, client);
+    // -- ITIL Processes
+    registerCreateChange(server, client);
+    registerCreateProblem(server, client);
 
-  // -- Native Forms (GLPI 11)
-  registerListForms(server, client);
-  registerGetFormDetails(server, client);
-  registerSubmitForm(server, client);
+    // -- Native Forms (GLPI 11)
+    registerListForms(server, client);
+    registerGetFormDetails(server, client);
+    registerSubmitForm(server, client);
 
-  // -- Generic CRUD (any itemtype)
-  registerItemTools(server, client, policy);
+    // -- Generic CRUD (any itemtype)
+    registerItemTools(server, client, policy);
 
-  // -- Projects
-  registerProjectTools(server, client);
+    // -- Projects
+    registerProjectTools(server, client);
 
-  // -- Session, profiles, entities, configuration
-  registerSessionTools(server, client);
+    // -- Session, profiles, entities, configuration
+    registerSessionTools(server, client);
 
-  // -- Documents
-  registerDocumentTools(server, client, loadFileSandbox());
+    // -- Documents
+    registerDocumentTools(server, client, loadFileSandbox());
 
-  // -- Massive actions
-  registerMassiveActionTools(server, client, policy);
+    // -- Massive actions
+    registerMassiveActionTools(server, client, policy);
 
-  console.error(
-    `${stats.registered.length} tools registrados` +
-    (stats.skipped.length ? ` (${stats.skipped.length} desativados pela política)` : "") +
-    (policy.readOnly ? " — modo somente leitura" : "")
-  );
+    if (primeiraCriacao) {
+      primeiraCriacao = false;
+      console.error(
+        `${stats.registered.length} tools registrados` +
+        (stats.skipped.length ? ` (${stats.skipped.length} desativados pela política)` : "") +
+        (policy.readOnly ? " — modo somente leitura" : "")
+      );
+    }
+
+    return server;
+  };
 
   // Start transport
   const transportType = process.env.TRANSPORT ?? "stdio";
 
   if (transportType === "stdio") {
     const transport = new StdioServerTransport();
-    await server.connect(transport);
+    await build().connect(transport);
     console.error("GLPI MCP Server rodando via stdio");
+  } else if (transportType === "http") {
+    const port = Number.parseInt(process.env.MCP_HTTP_PORT ?? "3000", 10);
+    if (Number.isNaN(port)) {
+      console.error("ERROR: MCP_HTTP_PORT deve ser um número.");
+      process.exit(1);
+    }
+    try {
+      build(); // valida a política e registra o resumo das ferramentas na partida
+      await startHttpServer(build, {
+        port,
+        host: process.env.MCP_HTTP_HOST ?? "0.0.0.0",
+        path: process.env.MCP_HTTP_PATH ?? "/mcp",
+        token: process.env.MCP_HTTP_TOKEN,
+        allowUnauthenticated: process.env.MCP_HTTP_ALLOW_UNAUTHENTICATED === "true",
+      });
+    } catch (err) {
+      console.error(`ERROR: ${err instanceof Error ? err.message : err}`);
+      process.exit(1);
+    }
+    console.error(`GLPI MCP Server rodando via HTTP na porta ${port}`);
   } else {
-    console.error(`Transporte desconhecido: ${transportType}. Use 'stdio'.`);
+    console.error(`Transporte desconhecido: ${transportType}. Use 'stdio' ou 'http'.`);
     process.exit(1);
   }
 
